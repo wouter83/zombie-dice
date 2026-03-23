@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zombie Dice — Scorekeeper</title>
+<meta name="theme-color" content="#0d0d0d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zombie Dice">
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #4ade80;
+    --red: #ef4444;
+    --yellow: #facc15;
+    --orange: #fb923c;
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --text: #e8e8e8;
+    --muted: #666;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Rubik', sans-serif; min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 20% 10%, rgba(74,222,128,0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 90%, rgba(239,68,68,0.04) 0%, transparent 50%);
+  }
+
+  header { text-align: center; padding: 2rem 1rem 1rem; }
+  header h1 {
+    font-family: 'Creepster', cursive; font-size: clamp(2.5rem, 8vw, 4.5rem);
+    letter-spacing: 4px; color: var(--green);
+    text-shadow: 0 0 30px rgba(74,222,128,0.4), 0 0 60px rgba(74,222,128,0.15); line-height: 1;
+  }
+  header p { color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; letter-spacing: 2px; text-transform: uppercase; }
+
+  /* ── SETUP ── */
+  #setup-screen { max-width: 480px; margin: 2rem auto; padding: 0 1rem; }
+  .setup-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; }
+  .setup-card h2 { font-family: 'Creepster', cursive; font-size: 1.6rem; color: var(--green); margin-bottom: 1.5rem; letter-spacing: 2px; }
+  .player-inputs { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem; }
+  .player-row { display: flex; align-items: center; gap: 0.75rem; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+  .player-row span { font-size: 1.2rem; width: 28px; text-align: center; }
+  .player-row input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.65rem 1rem; color: var(--text);
+    font-family: 'Rubik', sans-serif; font-size: 0.95rem; outline: none; transition: border-color 0.2s;
+  }
+  .player-row input:focus { border-color: var(--green); }
+  .btn-row { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; }
+  .btn-ghost {
+    flex: 1; padding: 0.6rem; background: none; border: 1px solid var(--border);
+    border-radius: 8px; color: var(--muted); cursor: pointer;
+    font-family: 'Rubik', sans-serif; font-size: 0.85rem; transition: all 0.2s;
+  }
+  .btn-ghost:hover { border-color: var(--green); color: var(--green); }
+  .btn-ghost:disabled { opacity: 0.3; cursor: not-allowed; }
+  .btn-start {
+    width: 100%; padding: 1rem; background: var(--green); border: none;
+    border-radius: 10px; color: #000; font-family: 'Creepster', cursive;
+    font-size: 1.4rem; letter-spacing: 2px; cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 4px 20px rgba(74,222,128,0.3);
+  }
+  .btn-start:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(74,222,128,0.45); }
+
+  /* ── GAME ── */
+  #game-screen { display: none; max-width: 900px; margin: 0 auto; padding: 1rem; }
+
+  /* ── ROUND BAR ── */
+  .round-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.75rem 1.25rem; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; margin-bottom: 1.25rem;
+  }
+  .round-label { font-family: 'Creepster', cursive; font-size: 1.3rem; color: var(--muted); letter-spacing: 2px; transition: color 0.3s; }
+  .round-label.sd { color: var(--red); }
+  .round-num { font-family: 'Creepster', cursive; font-size: 1.6rem; color: var(--green); }
+  .btn-reset {
+    padding: 0.55rem 1rem; background: none; border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 8px; color: rgba(239,68,68,0.6); font-family: 'Rubik', sans-serif;
+    font-size: 0.8rem; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-reset:hover { border-color: var(--red); color: var(--red); background: rgba(239,68,68,0.06); }
+
+  /* ── TURN INDICATOR ── */
+  .turn-bar {
+    display: flex; align-items: center; gap: 0.75rem;
+    background: var(--surface); border: 1px solid rgba(250,204,21,0.25);
+    border-radius: 12px; padding: 0.7rem 1.25rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 0 16px rgba(250,204,21,0.06);
+  }
+  .turn-bar-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; white-space: nowrap; }
+  .turn-avatars { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+  .turn-avatar {
+    display: flex; align-items: center; gap: 0.35rem;
+    padding: 0.3rem 0.7rem; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--surface2);
+    font-size: 0.82rem; color: var(--muted); transition: all 0.25s;
+    cursor: pointer; user-select: none;
+  }
+  .turn-avatar.current {
+    border-color: var(--yellow); background: rgba(250,204,21,0.1);
+    color: var(--yellow); font-weight: 600;
+    box-shadow: 0 0 10px rgba(250,204,21,0.2);
+  }
+  .turn-avatar.done-turn { border-color: rgba(74,222,128,0.3); color: rgba(74,222,128,0.6); }
+  .turn-arrow { color: var(--muted); font-size: 0.75rem; }
+
+  /* ── SCOREBOARD ── */
+  .scoreboard {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.85rem 1.25rem;
+    margin-bottom: 1.25rem; display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;
+  }
+  .scoreboard-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-right: 0.25rem; }
+  .sb-player {
+    display: flex; align-items: center; gap: 0.4rem;
+    padding: 0.3rem 0.8rem; border-radius: 20px;
+    background: var(--surface2); border: 1px solid var(--border);
+    font-size: 0.85rem; transition: all 0.3s;
+  }
+  .sb-player.sb-leading { border-color: rgba(74,222,128,0.4); background: rgba(74,222,128,0.07); }
+  .sb-player.sb-danger  { border-color: rgba(251,146,60,0.5);  background: rgba(251,146,60,0.08); animation: dangerPulse 1.5s ease-in-out infinite; }
+  .sb-player.sb-warning { border-color: rgba(250,204,21,0.4);  background: rgba(250,204,21,0.07); }
+  @keyframes dangerPulse {
+    0%,100% { box-shadow: none; }
+    50%      { box-shadow: 0 0 10px rgba(251,146,60,0.3); }
+  }
+  .sb-name  { font-weight: 500; }
+  .sb-score { font-family: 'Creepster', cursive; font-size: 1.1rem; }
+  .sb-score.s-danger  { color: var(--orange); }
+  .sb-score.s-warning { color: var(--yellow); }
+  .sb-score.s-normal  { color: var(--green); }
+
+  /* ── SUDDEN DEATH BANNER ── */
+  .sd-banner {
+    display: none;
+    background: linear-gradient(135deg, rgba(239,68,68,0.12), rgba(239,68,68,0.04));
+    border: 1px solid rgba(239,68,68,0.5); border-radius: 12px;
+    padding: 1rem 1.5rem; margin-bottom: 1.25rem; text-align: center;
+    animation: sdFlicker 2s ease-in-out infinite;
+  }
+  .sd-banner.active { display: block; }
+  @keyframes sdFlicker {
+    0%,100% { border-color: rgba(239,68,68,0.45); box-shadow: 0 0 14px rgba(239,68,68,0.1); }
+    50%      { border-color: rgba(239,68,68,0.9);  box-shadow: 0 0 28px rgba(239,68,68,0.3); }
+  }
+  .sd-banner h3 { font-family: 'Creepster', cursive; font-size: 1.8rem; color: var(--red); letter-spacing: 3px; text-shadow: 0 0 20px rgba(239,68,68,0.5); }
+  .sd-banner p  { font-size: 0.82rem; color: rgba(239,68,68,0.7); margin-top: 0.3rem; letter-spacing: 1px; text-transform: uppercase; }
+
+  /* ── PLAYER CARDS ── */
+  .players-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+  .player-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.25rem;
+    transition: border-color 0.3s, box-shadow 0.3s, opacity 0.3s;
+    position: relative; overflow: hidden;
+  }
+  .player-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--border); transition:background 0.3s; }
+
+  .player-card.current-turn { border-color: var(--yellow); box-shadow: 0 0 0 1px rgba(250,204,21,0.3), 0 4px 18px rgba(250,204,21,0.1); }
+  .player-card.current-turn::before { background: var(--yellow); }
+
+  .player-card.confirmed { border-color: var(--green); box-shadow: 0 0 0 1px rgba(74,222,128,0.3); }
+  .player-card.confirmed::before { background: var(--green); }
+
+  .player-card.danger-zone { border-color: var(--orange) !important; animation: cardDanger 1.5s ease-in-out infinite; }
+  .player-card.danger-zone::before { background: var(--orange) !important; }
+  @keyframes cardDanger {
+    0%,100% { box-shadow: 0 0 0 1px rgba(251,146,60,0.3); }
+    50%      { box-shadow: 0 0 0 1px rgba(251,146,60,0.7), 0 0 20px rgba(251,146,60,0.2); }
+  }
+
+  .player-card.winner { border-color: var(--green); animation: pulseWin 1.5s ease-in-out infinite; }
+  .player-card.winner::before { background: var(--green); }
+  @keyframes pulseWin {
+    0%,100% { box-shadow: 0 0 0 1px var(--green), 0 4px 30px rgba(74,222,128,0.25); }
+    50%      { box-shadow: 0 0 0 2px var(--green), 0 4px 40px rgba(74,222,128,0.45); }
+  }
+
+  .player-card.sd-contender { border-color: var(--red) !important; box-shadow: 0 0 0 1px rgba(239,68,68,0.4), 0 4px 20px rgba(239,68,68,0.15) !important; }
+  .player-card.sd-contender::before { background: var(--red) !important; }
+  .player-card.sd-out { opacity: 0.28; filter: grayscale(0.7); pointer-events: none; }
+
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
+  .player-name { font-weight: 700; font-size: 1rem; color: var(--text); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .badge { font-size: 0.7rem; font-weight: 500; padding: 0.2rem 0.6rem; border-radius: 20px; letter-spacing: 1px; text-transform: uppercase; display: inline-block; }
+  .badge-green  { background: rgba(74,222,128,0.15); color: var(--green);  border: 1px solid rgba(74,222,128,0.3); }
+  .badge-yellow { background: rgba(250,204,21,0.15); color: var(--yellow); border: 1px solid rgba(250,204,21,0.3); }
+  .badge-orange { background: rgba(251,146,60,0.15); color: var(--orange); border: 1px solid rgba(251,146,60,0.3); }
+  .badge-red    { background: rgba(239,68,68,0.15);  color: var(--red);    border: 1px solid rgba(239,68,68,0.3); }
+  .badge-muted  { background: rgba(100,100,100,0.1); color: var(--muted);  border: 1px solid var(--border); }
+
+  .score-display { display: flex; align-items: baseline; gap: 0.4rem; margin-bottom: 0.25rem; flex-wrap: wrap; }
+  .score-num { font-family: 'Creepster', cursive; font-size: 3rem; line-height: 1; color: var(--green); text-shadow: 0 0 20px rgba(74,222,128,0.3); transition: color 0.3s; }
+  .score-num.warn   { color: var(--yellow); text-shadow: 0 0 20px rgba(250,204,21,0.3); }
+  .score-num.danger { color: var(--orange); text-shadow: 0 0 20px rgba(251,146,60,0.4); animation: scorePulse 1s ease-in-out infinite; }
+  @keyframes scorePulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+  .score-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .sd-extra { font-size: 0.85rem; color: var(--red); align-self: center; }
+
+  .progress-bar { height: 5px; background: var(--border); border-radius: 3px; margin-bottom: 1rem; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease, background 0.3s; }
+
+  .round-score-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+  .round-score-label { font-size: 0.8rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .round-score-val { font-family: 'Creepster', cursive; font-size: 1.1rem; color: var(--yellow); }
+
+  .controls { display: flex; align-items: center; gap: 0.5rem; }
+  .btn-minus, .btn-plus {
+    width:34px; height:34px; border-radius:8px; border:1px solid var(--border);
+    background:var(--surface2); color:var(--text); font-size:1.1rem;
+    cursor:pointer; transition:all 0.15s; display:flex; align-items:center; justify-content:center;
+  }
+  .btn-minus:hover:not(:disabled) { border-color:var(--red);   color:var(--red);   background:rgba(239,68,68,0.08); }
+  .btn-plus:hover:not(:disabled)  { border-color:var(--green); color:var(--green); background:rgba(74,222,128,0.08); }
+  .btn-minus:disabled, .btn-plus:disabled { opacity:0.3; cursor:not-allowed; }
+  .round-input {
+    width:50px; text-align:center; background:var(--surface2); border:1px solid var(--border);
+    border-radius:8px; color:var(--text); font-family:'Creepster',cursive; font-size:1.3rem;
+    padding:0.3rem; outline:none; transition:border-color 0.2s;
+  }
+  .round-input:focus { border-color: var(--yellow); }
+  .round-input:disabled { opacity: 0.4; }
+
+  .btn-confirm {
+    width:100%; margin-top:0.75rem; padding:0.6rem; background:none;
+    border:1px solid var(--yellow); border-radius:8px; color:var(--yellow);
+    font-family:'Rubik',sans-serif; font-size:0.85rem; font-weight:600;
+    cursor:pointer; letter-spacing:1px; transition:all 0.2s;
+  }
+  .btn-confirm:hover:not(:disabled) { background: rgba(250,204,21,0.08); }
+  .btn-confirm:disabled { opacity:0.3; cursor:not-allowed; }
+  .btn-confirmed {
+    width:100%; margin-top:0.75rem; padding:0.6rem;
+    background:rgba(74,222,128,0.12); border:1px solid var(--green);
+    border-radius:8px; color:var(--green);
+    font-family:'Rubik',sans-serif; font-size:0.85rem; font-weight:600;
+    cursor:pointer; letter-spacing:1px; transition:all 0.2s;
+  }
+  .btn-confirmed:hover { background:rgba(74,222,128,0.04); border-color:var(--muted); color:var(--muted); }
+
+  .confirm-status { display:flex; gap:0.3rem; align-items:center; justify-content:center; margin-top:0.5rem; min-height:1.2rem; }
+  .dot { font-size:0.85rem; transition:color 0.2s; }
+
+  /* ── HISTORY ── */
+  .history-section { background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; margin-bottom:1.25rem; }
+  .history-header { padding:0.85rem 1.25rem; border-bottom:1px solid var(--border); }
+  .history-header h3 { font-family:'Creepster',cursive; font-size:1.1rem; letter-spacing:2px; color:var(--muted); }
+  .history-table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+  .history-table th { padding:0.6rem 1rem; text-align:center; color:var(--muted); font-weight:500; font-size:0.78rem; letter-spacing:1px; text-transform:uppercase; border-bottom:1px solid var(--border); }
+  .history-table th:first-child { text-align:left; }
+  .history-table td { padding:0.6rem 1rem; text-align:center; border-bottom:1px solid rgba(255,255,255,0.03); }
+  .history-table td:first-child { text-align:left; color:var(--muted); font-size:0.8rem; }
+  .history-table tr:last-child td { border-bottom:none; }
+  .history-table .total-row td { font-weight:700; color:var(--green); border-top:1px solid var(--border); font-family:'Creepster',cursive; font-size:1rem; letter-spacing:1px; }
+  .c-hi   { color:var(--yellow); font-weight:600; }
+  .c-best { color:var(--green);  font-weight:700; }
+
+  /* ── BOTTOM BUTTON ── */
+  .btn-next-round-bottom {
+    width:100%; padding:1rem; background:none; border:1px solid var(--green);
+    border-radius:12px; color:var(--green); font-family:'Creepster',cursive;
+    font-size:1.4rem; letter-spacing:2px; cursor:pointer; transition:all 0.2s;
+    margin-bottom:2rem;
+  }
+  .btn-next-round-bottom:hover:not(:disabled) { background:rgba(74,222,128,0.08); transform:translateY(-1px); }
+  .btn-next-round-bottom:disabled { border-color:var(--border); color:var(--muted); cursor:not-allowed; opacity:0.4; }
+
+  /* ── WINNER OVERLAY ── */
+  #winner-overlay {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85);
+    z-index:100; align-items:center; justify-content:center;
+    flex-direction:column; gap:1.5rem; backdrop-filter:blur(6px);
+  }
+  #winner-overlay.show { display:flex; }
+  .winner-card {
+    background:var(--surface); border:2px solid var(--green);
+    border-radius:20px; padding:3rem 4rem; text-align:center;
+    box-shadow:0 0 60px rgba(74,222,128,0.3);
+    animation:popIn 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+  }
+  @keyframes popIn { from{transform:scale(0.7);opacity:0} to{transform:scale(1);opacity:1} }
+  .winner-card .wi { font-size:4rem; margin-bottom:0.5rem; }
+  .winner-card h2 { font-family:'Creepster',cursive; font-size:clamp(1.8rem,6vw,3rem); color:var(--green); letter-spacing:3px; margin-bottom:0.25rem; text-shadow:0 0 30px rgba(74,222,128,0.5); }
+  .wname  { font-family:'Creepster',cursive; font-size:clamp(2rem,8vw,4rem); color:#fff; letter-spacing:2px; }
+  .wscore { font-size:1rem; color:var(--muted); margin-top:0.5rem; }
+  .btn-new-game {
+    padding:0.9rem 2.5rem; background:var(--green); border:none;
+    border-radius:12px; color:#000; font-family:'Creepster',cursive;
+    font-size:1.5rem; letter-spacing:2px; cursor:pointer; transition:all 0.2s;
+    box-shadow:0 4px 20px rgba(74,222,128,0.4);
+  }
+  .btn-new-game:hover { transform:translateY(-2px); }
+
+  .confetti-piece { position:fixed; top:-20px; animation:fall linear forwards; z-index:99; border-radius:2px; }
+  @keyframes fall { to{transform:translateY(110vh) rotate(720deg);opacity:0} }
+
+  @media(max-width:480px) {
+    .players-grid { grid-template-columns:1fr; }
+    .winner-card { padding:2rem; }
+    .turn-bar { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧟 Zombie Dice</h1>
+  <p>Scorekeeper</p>
+</header>
+
+<!-- SETUP -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h2>🧠 Spelers</h2>
+    <div class="player-inputs" id="player-inputs"></div>
+    <div class="btn-row">
+      <button class="btn-ghost" id="btn-remove-player">− Speler verwijderen</button>
+      <button class="btn-ghost" id="btn-add-player">+ Speler toevoegen</button>
+    </div>
+    <button class="btn-start" id="btn-start">BEGIN HET SPEL</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game-screen">
+
+  <!-- Round bar -->
+  <div class="round-bar">
+    <span class="round-label" id="round-label">RONDE</span>
+    <span class="round-num"   id="round-display">1</span>
+    <button class="btn-reset" id="btn-reset">Nieuw spel</button>
+  </div>
+
+  <!-- Live scoreboard -->
+  <div class="scoreboard" id="scoreboard"></div>
+
+  <!-- Turn indicator -->
+  <div class="turn-bar" id="turn-bar">
+    <span class="turn-bar-label">Aan de beurt</span>
+    <div class="turn-avatars" id="turn-avatars"></div>
+  </div>
+
+  <!-- Sudden death banner -->
+  <div class="sd-banner" id="sd-banner">
+    <h3>💀 SUDDEN DEATH 💀</h3>
+    <p id="sd-sub">Gelijkspel — tiebreaker ronde!</p>
+  </div>
+
+  <!-- Player cards -->
+  <div class="players-grid" id="players-grid"></div>
+
+  <!-- History -->
+  <div class="history-section">
+    <div class="history-header"><h3>📋 RONDEGESCHIEDENIS</h3></div>
+    <div style="overflow-x:auto">
+      <table class="history-table">
+        <thead id="hist-head"></thead>
+        <tbody id="hist-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- End round button -->
+  <button class="btn-next-round-bottom" id="btn-next-round" disabled>Volgende ronde →</button>
+</div>
+
+<!-- WINNER -->
+<div id="winner-overlay">
+  <div class="winner-card">
+    <div class="wi">🧠</div>
+    <h2>WINNAAR!</h2>
+    <div class="wname"  id="winner-name">—</div>
+    <div class="wscore" id="winner-score"></div>
+  </div>
+  <button class="btn-new-game" id="btn-new-game">🎲 NIEUW SPEL</button>
+</div>
+
+<script>
+  const WIN    = 13;
+  const EMOJIS = ['🧟','🧟‍♀️','💀','🫠','🤢','👾'];
+  const COLORS = ['#4ade80','#facc15','#ef4444','#60a5fa','#f472b6','#a78bfa'];
+
+  let players  = [];  // { name, emoji, total, sdScore, won }
+  let round    = 1;
+  let sc       = {};  // { roundNum: { idx: value } }
+  let conf     = [];  // confirmed booleans
+  let over     = false;
+  let sdMode   = false;
+  let sdGroup  = [];
+  let sdStart  = null;
+  let turnIdx  = 0;   // index into players[] of whose turn it is
+
+  /* ── SETUP ─────────────────────────── */
+  function mkPlayers(n) {
+    players = Array.from({length:n}, (_,i) => ({
+      name:`Speler ${i+1}`, emoji:EMOJIS[i], total:0, sdScore:0, won:false
+    }));
+  }
+
+  function buildSetup() {
+    const c = document.getElementById('player-inputs');
+    c.innerHTML = '';
+    players.forEach((p,i) => {
+      const r = document.createElement('div');
+      r.className = 'player-row';
+      r.innerHTML = `<span>${EMOJIS[i]}</span>
+        <input type="text" value="" maxlength="20" placeholder="Speler ${i+1}"
+          oninput="players[${i}].name=this.value.trim()||'Speler ${i+1}'">`;
+      c.appendChild(r);
+    });
+    document.getElementById('btn-remove-player').disabled = players.length <= 2;
+    document.getElementById('btn-add-player').disabled    = players.length >= 6;
+  }
+
+  mkPlayers(3); buildSetup();
+
+  document.getElementById('btn-add-player').onclick = () => {
+    if (players.length < 6) {
+      players.push({name:`Speler ${players.length+1}`, emoji:EMOJIS[players.length], total:0, sdScore:0, won:false});
+      buildSetup();
+    }
+  };
+  document.getElementById('btn-remove-player').onclick = () => {
+    if (players.length > 2) { players.pop(); buildSetup(); }
+  };
+  document.getElementById('btn-start').onclick = startGame;
+
+  function startGame() {
+    document.querySelectorAll('#player-inputs input').forEach((el,i) => {
+      players[i].name = el.value.trim() || `Speler ${i+1}`;
+    });
+    players.forEach(p => { p.total=0; p.sdScore=0; p.won=false; });
+    round=1; sc={}; conf=players.map(()=>false);
+    over=false; sdMode=false; sdGroup=[]; sdStart=null; turnIdx=0;
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('game-screen').style.display  = 'block';
+    render();
+  }
+
+  /* ── HELPERS ────────────────────────── */
+  function active() { return sdMode ? sdGroup : players.map((_,i)=>i); }
+  function allDone() { return active().every(i => conf[i]); }
+
+  // Who confirmed → their turn is "done"; the current player is the first unconfirmed active one
+  function currentTurnIdx() {
+    const act = active();
+    const first = act.find(i => !conf[i]);
+    return first !== undefined ? first : act[act.length - 1];
+  }
+
+  /* ── DANGER LEVEL ─── 0=normal, 1=warning(11), 2=danger(12) ── */
+  function dangerLevel(total) {
+    if (total >= 12) return 2;
+    if (total >= 11) return 1;
+    return 0;
+  }
+
+  /* ── RENDER ─────────────────────────── */
+  function render() {
+    renderScoreboard();
+    renderTurnBar();
+    renderCards();
+    renderHistory();
+
+    document.getElementById('round-display').textContent = round;
+
+    const lbl = document.getElementById('round-label');
+    if (sdMode) { lbl.textContent='SUDDEN DEATH'; lbl.classList.add('sd'); }
+    else        { lbl.textContent='RONDE';         lbl.classList.remove('sd'); }
+
+    const banner = document.getElementById('sd-banner');
+    if (sdMode) {
+      banner.classList.add('active');
+      document.getElementById('sd-sub').textContent =
+        '⚡ ' + sdGroup.map(i=>players[i].name).join(' & ') + ' — wie scoort het meest?';
+    } else {
+      banner.classList.remove('active');
+    }
+
+    const btn = document.getElementById('btn-next-round');
+    const act = active();
+    const done = act.filter(i=>conf[i]).length;
+    btn.disabled = !allDone() || over;
+    btn.textContent = allDone()
+      ? (sdMode ? '💀 Bepaal winnaar' : '⚡ Volgende ronde')
+      : `Wachten op bevestiging (${done}/${act.length})`;
+  }
+
+  /* ── SCOREBOARD ─────────────────────── */
+  function renderScoreboard() {
+    const sb = document.getElementById('scoreboard');
+    // Sort players by total descending
+    const sorted = players.map((p,i)=>({...p,i})).sort((a,b)=>b.total-a.total);
+    const maxScore = sorted[0]?.total || 0;
+
+    let html = `<span class="scoreboard-label">Stand</span>`;
+    sorted.forEach(p => {
+      const dl = dangerLevel(p.total);
+      const sbCls = dl===2 ? 'sb-player sb-danger' : dl===1 ? 'sb-player sb-warning' : p.total===maxScore && maxScore>0 ? 'sb-player sb-leading' : 'sb-player';
+      const sCls  = dl===2 ? 's-danger' : dl===1 ? 's-warning' : 's-normal';
+      html += `<div class="${sbCls}">
+        <span>${p.emoji}</span>
+        <span class="sb-name">${p.name}</span>
+        <span class="sb-score ${sCls}">${p.total}</span>
+        ${dl===2 ? '<span style="font-size:0.8rem">🔥</span>' : dl===1 ? '<span style="font-size:0.8rem">⚠️</span>' : ''}
+      </div>`;
+    });
+    sb.innerHTML = html;
+  }
+
+  /* ── TURN BAR ───────────────────────── */
+  function renderTurnBar() {
+    const container = document.getElementById('turn-avatars');
+    const act = active();
+    const cur = currentTurnIdx();
+
+    let html = '';
+    act.forEach((i, idx) => {
+      const isCur  = i === cur && !over;
+      const isDone = conf[i];
+      let cls = 'turn-avatar';
+      if (isCur)       cls += ' current';
+      else if (isDone) cls += ' done-turn';
+
+      html += `<span class="${cls}" onclick="setTurn(${i})" title="Zet beurt op ${players[i].name}">
+        ${players[i].emoji} ${players[i].name}
+        ${isDone ? ' ✓' : ''}
+      </span>`;
+      if (idx < act.length - 1) html += `<span class="turn-arrow">›</span>`;
+    });
+    container.innerHTML = html;
+  }
+
+  function setTurn(i) {
+    if (over) return;
+    // Allow manually setting whose turn it is by clicking their avatar
+    // Only works for players who haven't confirmed yet
+    if (!conf[i]) { turnIdx = i; render(); }
+  }
+
+  /* ── CARDS ──────────────────────────── */
+  function renderCards() {
+    const grid = document.getElementById('players-grid');
+    grid.innerHTML = '';
+    const rd  = sc[round] || {};
+    const cur = currentTurnIdx();
+
+    players.forEach((p, i) => {
+      const inSD   = sdMode && sdGroup.includes(i);
+      const isOut  = sdMode && !sdGroup.includes(i);
+      const isDone = conf[i];
+      const isWin  = over && p.won;
+      const isCur  = !over && !isOut && i === cur;
+      const val    = rd[i] !== undefined ? rd[i] : 0;
+      const pct    = Math.min(100, (p.total / WIN) * 100);
+      const dl     = dangerLevel(p.total);
+
+      // Card class
+      let cls = 'player-card';
+      if      (isWin)              cls += ' winner';
+      else if (isOut)              cls += ' sd-out';
+      else if (inSD && isDone)     cls += ' sd-contender confirmed';
+      else if (inSD)               cls += ' sd-contender';
+      else if (isDone)             cls += ' confirmed';
+      else if (isCur)              cls += ' current-turn';
+      else if (dl === 2 && !isDone) cls += ' danger-zone';
+
+      // Badge
+      let badge = '';
+      if      (isWin)           badge = `<span class="badge badge-green">🏆 WINNAAR</span>`;
+      else if (isOut)           badge = `<span class="badge badge-muted">UIT</span>`;
+      else if (inSD && !isDone) badge = `<span class="badge badge-red">⚡ SD</span>`;
+      else if (isDone)          badge = `<span class="badge badge-green">✓ KLAAR</span>`;
+      else if (isCur)           badge = `<span class="badge badge-yellow">🎲 AAN DE BEURT</span>`;
+      else if (dl === 2)        badge = `<span class="badge badge-orange">🔥 GEVAARLIJK</span>`;
+      else if (dl === 1)        badge = `<span class="badge badge-yellow">⚠️ DICHTBIJ</span>`;
+
+      // Score colour
+      const numCls = dl===2 ? 'score-num danger' : dl===1 ? 'score-num warn' : 'score-num';
+
+      // Progress bar colour
+      const barColor = dl===2
+        ? 'linear-gradient(90deg, var(--orange), #fbbf24)'
+        : dl===1
+        ? 'linear-gradient(90deg, var(--yellow), #86efac)'
+        : 'linear-gradient(90deg, var(--green), #86efac)';
+
+      const sdExtra = (sdMode && inSD)
+        ? `<span class="sd-extra">(+${p.sdScore} SD)</span>` : '';
+
+      const dots = active().map(j =>
+        `<span class="dot" style="color:${conf[j]?'var(--green)':'var(--border)'}">●</span>`
+      ).join('');
+
+      const inputOff = isOut || over || isDone;
+      const btnOff   = isOut || over;
+
+      const actionBtn = isDone
+        ? `<button class="btn-confirmed" onclick="unconfirm(${i})" ${btnOff?'disabled':''}>✓ Bevestigd — ongedaan maken</button>`
+        : `<button class="btn-confirm"   onclick="doConfirm(${i})" ${btnOff?'disabled':''}>Bevestig score</button>`;
+
+      const el = document.createElement('div');
+      el.className = cls;
+      el.id = `card-${i}`;
+      el.innerHTML = `
+        <div class="card-header">
+          <span class="player-name">${p.emoji} ${p.name}</span>
+          ${badge}
+        </div>
+        <div class="score-display">
+          <span class="${numCls}">${p.total}</span>
+          ${sdExtra}
+          <span class="score-label">🧠 hersenen</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${pct}%;background:${barColor}"></div>
+        </div>
+        <div class="round-score-row">
+          <span class="round-score-label">Deze ronde</span>
+          <span class="round-score-val" id="rv-${i}">${val} 🧠</span>
+        </div>
+        <div class="controls">
+          <button class="btn-minus" onclick="adj(${i},-1)" ${inputOff?'disabled':''}>−</button>
+          <input  class="round-input" id="ri-${i}" type="number" min="0" max="30" value="${val}"
+            onchange="setVal(${i},parseInt(this.value)||0)" ${inputOff?'disabled':''}>
+          <button class="btn-plus"  onclick="adj(${i},+1)" ${inputOff?'disabled':''}>+</button>
+        </div>
+        ${!over && !isOut ? actionBtn : ''}
+        ${!over && !isOut ? `<div class="confirm-status">${dots}</div>` : ''}
+      `;
+      grid.appendChild(el);
+    });
+  }
+
+  /* ── INPUT ──────────────────────────── */
+  function adj(i, d) {
+    if (over || conf[i]) return;
+    if (sdMode && !sdGroup.includes(i)) return;
+    if (!sc[round]) sc[round] = {};
+    const nv = Math.max(0, (sc[round][i]||0) + d);
+    sc[round][i] = nv;
+    document.getElementById(`ri-${i}`).value = nv;
+    document.getElementById(`rv-${i}`).textContent = `${nv} 🧠`;
+  }
+
+  function setVal(i, v) {
+    if (over || conf[i]) return;
+    if (sdMode && !sdGroup.includes(i)) return;
+    if (!sc[round]) sc[round] = {};
+    sc[round][i] = Math.max(0, v);
+    document.getElementById(`rv-${i}`).textContent = `${sc[round][i]} 🧠`;
+  }
+
+  /* ── CONFIRM ────────────────────────── */
+  function doConfirm(i) {
+    if (over) return;
+    if (sdMode && !sdGroup.includes(i)) return;
+    conf[i] = true;
+    // Auto-advance turn to next unconfirmed active player
+    const act = active();
+    const next = act.find(j => !conf[j]);
+    if (next !== undefined) turnIdx = next;
+    render();
+    // Scroll to next player's card if there is one
+    if (next !== undefined) {
+      setTimeout(() => {
+        const card = document.getElementById(`card-${next}`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+    }
+  }
+
+  function unconfirm(i) {
+    if (over) return;
+    conf[i] = false;
+    turnIdx = i;
+    render();
+  }
+
+  /* ── NEXT ROUND ─────────────────────── */
+  document.getElementById('btn-next-round').onclick = nextRound;
+
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function nextRound() {
+    if (over || !allDone()) return;
+    const rd = sc[round] || {};
+
+    if (sdMode) {
+      sdGroup.forEach(i => {
+        const v = rd[i] || 0;
+        players[i].sdScore += v;
+        players[i].total   += v;
+      });
+      const best  = Math.max(...sdGroup.map(i => players[i].sdScore));
+      const still = sdGroup.filter(i => players[i].sdScore === best);
+      if (still.length === 1) {
+        players[still[0]].won = true;
+        over = true; render(); showWinner(still[0], true);
+      } else {
+        sdGroup = still;
+        round++; conf = players.map(()=>false); turnIdx = sdGroup[0];
+        render(); scrollToTop();
+      }
+      return;
+    }
+
+    players.forEach((p,i) => { p.total += rd[i] || 0; });
+    const q = players.map((_,i)=>i).filter(i => players[i].total >= WIN);
+
+    if (q.length === 0) {
+      round++; conf = players.map(()=>false); turnIdx = 0;
+      render(); scrollToTop();
+    } else if (q.length === 1) {
+      players[q[0]].won = true;
+      over = true; render(); showWinner(q[0], false);
+    } else {
+      sdMode = true; sdGroup = q; sdStart = round + 1;
+      players.forEach(p => p.sdScore = 0);
+      round++; conf = players.map(()=>false); turnIdx = sdGroup[0];
+      render(); scrollToTop();
+    }
+  }
+
+  /* ── WINNER ─────────────────────────── */
+  function showWinner(idx, viaSD) {
+    const w = players[idx];
+    document.getElementById('winner-name').textContent  = `${w.emoji} ${w.name}`;
+    document.getElementById('winner-score').textContent = viaSD
+      ? `${w.total} hersenen — gewonnen via Sudden Death!`
+      : `${w.total} hersenen gegeten`;
+    document.getElementById('winner-overlay').classList.add('show');
+    spawnConfetti();
+  }
+
+  function spawnConfetti() {
+    for (let i = 0; i < 80; i++) {
+      setTimeout(() => {
+        const el = document.createElement('div');
+        el.className = 'confetti-piece';
+        el.style.left             = Math.random()*100+'vw';
+        el.style.background       = COLORS[Math.floor(Math.random()*COLORS.length)];
+        el.style.width            = (6+Math.random()*8)+'px';
+        el.style.height           = (6+Math.random()*8)+'px';
+        el.style.animationDuration= (2+Math.random()*3)+'s';
+        el.style.animationDelay   = (Math.random()*0.5)+'s';
+        document.body.appendChild(el);
+        el.addEventListener('animationend', () => el.remove());
+      }, i*30);
+    }
+  }
+
+  /* ── HISTORY ────────────────────────── */
+  function renderHistory() {
+    const thead = document.getElementById('hist-head');
+    const tbody = document.getElementById('hist-body');
+    thead.innerHTML = ''; tbody.innerHTML = '';
+    if (Object.keys(sc).length === 0 && round === 1) return;
+
+    const hr = document.createElement('tr');
+    hr.innerHTML = '<th>Ronde</th>' + players.map(p=>`<th>${p.emoji} ${p.name}</th>`).join('');
+    thead.appendChild(hr);
+
+    const maxR = over ? round : round - 1;
+    for (let r = 1; r <= maxR; r++) {
+      const rd   = sc[r] || {};
+      const isSD = sdStart !== null && r >= sdStart;
+      const tr   = document.createElement('tr');
+      const cells = players.map((_,i) => {
+        if (isSD && !sdGroup.includes(i)) return `<td style="color:var(--muted)">—</td>`;
+        const v = rd[i] || 0;
+        return `<td class="${v>=6?'c-best':v>=3?'c-hi':''}">${v>0?'+'+v+' 🧠':'—'}</td>`;
+      });
+      const lbl = isSD
+        ? `<span style="color:var(--red)">💀 SD ${r-sdStart+1}</span>`
+        : `Ronde ${r}`;
+      tr.innerHTML = `<td>${lbl}</td>${cells.join('')}`;
+      tbody.appendChild(tr);
+    }
+
+    const tot = document.createElement('tr');
+    tot.className = 'total-row';
+    tot.innerHTML = '<td>TOTAAL</td>' + players.map(p=>`<td>${p.total} 🧠</td>`).join('');
+    tbody.appendChild(tot);
+  }
+
+  /* ── RESET ──────────────────────────── */
+  function resetGame() {
+    document.getElementById('winner-overlay').classList.remove('show');
+    document.getElementById('game-screen').style.display  = 'none';
+    document.getElementById('setup-screen').style.display = 'block';
+    mkPlayers(players.length); buildSetup();
+  }
+
+  document.getElementById('btn-new-game').onclick = resetGame;
+  document.getElementById('btn-reset').onclick    = resetGame;
+
+  // Register service worker for PWA / offline support
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js')
+        .catch(err => console.log('SW registration failed:', err));
+    });
+  }
+</script>
+</body>
+</html>
